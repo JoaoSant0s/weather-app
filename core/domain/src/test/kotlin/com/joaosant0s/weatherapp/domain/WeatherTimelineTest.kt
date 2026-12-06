@@ -1,0 +1,30 @@
+package com.joaosant0s.weatherapp.domain
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import org.junit.Assert.*
+import org.junit.Test
+
+class WeatherTimelineTest {
+    private val source=Provenance("Fixture","Fixture",Instant.EPOCH)
+    private fun sample(at: String)=Sample(Metrics.temperature.id,20.0,Instant.parse(at),3600,source)
+    @Test fun todayStopsAtLocalMidnightAndExcludesPastHours() {
+        val zone=ZoneId.of("America/Recife")
+        val values=listOf(sample("2026-12-03T21:00:00Z"),sample("2026-12-03T22:00:00Z"),sample("2026-12-04T02:00:00Z"),sample("2026-12-04T03:00:00Z"))
+        assertEquals(listOf(Instant.parse("2026-12-03T22:00:00Z"),Instant.parse("2026-12-04T02:00:00Z")),forecastHoursForDay(values,LocalDate.parse("2026-12-03"),zone,Instant.parse("2026-12-03T22:35:00Z")))
+    }
+    @Test fun futureDayStartsAtItsOwnMidnight() {
+        val values=listOf(sample("2026-12-04T03:00:00Z"),sample("2026-12-04T15:00:00Z"))
+        assertEquals(2,forecastHoursForDay(values,LocalDate.parse("2026-12-04"),ZoneId.of("America/Recife"),Instant.parse("2026-12-03T22:35:00Z")).size)
+    }
+    @Test fun repeatedFallBackHourIsPreserved() {
+        val values=listOf(sample("2026-11-01T05:00:00Z"),sample("2026-11-01T06:00:00Z"),sample("2026-11-02T05:00:00Z"))
+        assertEquals(2,forecastHoursForDay(values,LocalDate.parse("2026-11-01"),ZoneId.of("America/New_York"),Instant.parse("2026-10-31T12:00:00Z")).size)
+    }
+    @Test fun conditionsUseCodesRatherThanProbability() {
+        assertEquals(SkySymbol.CLEAR,skySymbol(0.0)); assertEquals(SkySymbol.RAIN,skySymbol(61.0))
+        assertEquals(SkySymbol.THUNDER,skySymbol(95.0)); assertEquals(SkySymbol.UNKNOWN,skySymbol(null))
+        assertEquals(SkySymbol.UNKNOWN,skySymbol(Double.NaN))
+    }
+}
