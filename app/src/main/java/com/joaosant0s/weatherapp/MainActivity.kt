@@ -58,10 +58,7 @@ class MainActivity : ComponentActivity() {
                         while(true) { delay(15 * 60 * 1000L); if(screen == 0) vm.refresh() }
                     }
                 }
-                Scaffold(topBar = { Surface { Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("ATMOS", style = MaterialTheme.typography.titleLarge)
-                    Text("Weather in focus", style = MaterialTheme.typography.labelMedium)
-                } } }, bottomBar = { NavigationBar {
+                Scaffold(bottomBar = { NavigationBar {
                     listOf("Forecast", "Location", "Settings").forEachIndexed { index, title -> NavigationBarItem(selected = screen == index, onClick = { screen = index }, icon = { Text(listOf("◉", "⌖", "☷")[index]) }, label = { Text(title) }) }
                 } }) { padding -> Box(Modifier.fillMaxSize().padding(padding)) {
                     when(screen) {

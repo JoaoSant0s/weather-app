@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -23,7 +25,7 @@ import kotlin.math.sin
 @Composable internal fun WeatherGlyph(kind: String, description: String, modifier: Modifier = Modifier, bearing: Double? = null, night: Boolean = false) {
     val color = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.secondaryContainer
-    Canvas(modifier.size(26.dp).semantics { contentDescription = description }) {
+    Canvas(modifier.size(26.dp).clipToBounds().semantics { contentDescription = description }) {
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             fun line(x: Float, y: Float, xx: Float, yy: Float, tint: Color = color) = drawLine(tint, Offset(x,y), Offset(xx,yy), 1.7f, StrokeCap.Round)
             fun cloud() {
@@ -41,7 +43,11 @@ import kotlin.math.sin
             }
             when(kind) {
                 "CLEAR" -> sun()
-                "PARTLY_CLOUDY" -> { sun(); cloud() }
+                "PARTLY_CLOUDY" -> {
+                    // Keep the celestial body above/left and the smaller cloud below/right.
+                    translate(left=0.5f,top=0f) { scale(0.76f,0.76f,pivot=Offset.Zero) { sun() } }
+                    translate(left=7f,top=9f) { scale(0.67f,0.67f,pivot=Offset.Zero) { cloud() } }
+                }
                 "CLOUDY" -> cloud()
                 "FOG" -> { cloud(); line(3f,20f,20f,20f); line(7f,23f,23f,23f) }
                 "RAIN", "rain" -> { cloud(); line(6f,19f,4f,23f); line(13f,19f,11f,23f); line(20f,19f,18f,23f) }

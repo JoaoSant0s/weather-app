@@ -1,6 +1,8 @@
 package com.joaosant0s.weatherapp.feature.weather
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -29,6 +31,7 @@ private fun value(n: Double?, unit: String = "") = n?.let { (if(unit=="mm" || un
 private fun source(p: Provenance?) = p?.let { "${it.provider} · ${it.model}" } ?: "Source unavailable"
 private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE HH:mm").withZone(zone).format(at)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun WeatherScreen(place: Place?, dashboard: Dashboard, prefs: Preferences, onRefresh: () -> Unit, onLocation: () -> Unit, onSources: () -> Unit, onRetryAir: () -> Unit) {
     var dateChoice by rememberSaveable(place?.latitude, place?.longitude) { mutableStateOf<String?>(null) }
     var hourChoice by rememberSaveable(place?.latitude, place?.longitude) { mutableStateOf<Long?>(null) }
@@ -56,6 +59,12 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
     val listState=rememberLazyListState()
     val scope=rememberCoroutineScope()
     val weatherSource=weather?.source
+    fun refreshFromTop() {
+        if(place==null || dashboard.refreshing) return
+        scope.launch { listState.animateScrollToItem(0) }
+        onRefresh()
+    }
+    PullToRefreshBox(isRefreshing=dashboard.refreshing,onRefresh={refreshFromTop()},modifier=Modifier.fillMaxSize().testTag("weather_refresh")) {
     LazyColumn(state=listState, modifier=Modifier.fillMaxSize().testTag("weather_panel"), contentPadding=PaddingValues(18.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
@@ -66,24 +75,27 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
         if(place==null) item { Button(onClick=onLocation) { Text("Choose location") } }
         else {
             if(dashboard.refreshing) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            dashboard.weather.error?.let { item { Notice("Weather",it,dashboard.weather.cached,onRefresh) } }
+            dashboard.weather.error?.let { item { Notice("Weather",it,dashboard.weather.cached,::refreshFromTop) } }
             dashboard.air.error?.let { item { Notice("Air quality",it,dashboard.air.cached,onRetryAir) } }
             item {
                 Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer), modifier=Modifier.fillMaxWidth().testTag("day_panel")) {
                     Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text("$dayLabel · $timeLabel",Modifier.testTag("panel_time"),style=MaterialTheme.typography.titleMedium)
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(value(reading(Metrics.temperature.id)?.value,"°"),Modifier.testTag("panel_temperature"),style=MaterialTheme.typography.displayLarge)
-                                Text(source(reading(Metrics.temperature.id)?.source ?: weatherSource),style=MaterialTheme.typography.labelSmall)
+                        val temperature=reading(Metrics.temperature.id)
+                        val feels=reading(Metrics.feelsLike.id)
+                        Row(Modifier.fillMaxWidth().testTag("temperature_cell"),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Text(value(temperature?.value,"°"),Modifier.testTag("panel_temperature").clickable(enabled=temperature!=null) { detail=temperature },style=MaterialTheme.typography.displayLarge)
+                                Text("Feels like "+value(feels?.value,"°"),Modifier.testTag("panel_feels").clickable(enabled=feels!=null) { detail=feels },style=MaterialTheme.typography.titleMedium)
                             }
-                            ConditionGlyph(reading(Metrics.condition.id)?.value,reading(Metrics.daylight.id)?.value?.let { it==1.0 },Modifier.size(64.dp))
+                            ConditionGlyph(reading(Metrics.condition.id)?.value,reading(Metrics.daylight.id)?.value?.let { it==1.0 },Modifier.size(64.dp).testTag("panel_condition"))
                         }
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            WeatherGlyph("feels","Feels-like temperature")
-                            Text("Feels like ${value(reading(Metrics.feelsLike.id)?.value,"°")}",Modifier.testTag("panel_feels"),style=MaterialTheme.typography.titleMedium)
+                        if(source(temperature?.source ?: weatherSource)==source(feels?.source ?: weatherSource)) {
+                            Text("Temperature & feels like · "+source(temperature?.source ?: weatherSource),style=MaterialTheme.typography.labelSmall)
+                        } else {
+                            Text("Temperature · "+source(temperature?.source ?: weatherSource),style=MaterialTheme.typography.labelSmall)
+                            Text("Feels like · "+source(feels?.source ?: weatherSource),style=MaterialTheme.typography.labelSmall)
                         }
-                        Text(source(reading(Metrics.feelsLike.id)?.source ?: weatherSource),style=MaterialTheme.typography.labelSmall)
                         day?.let { Text("${value(it.high,"°")} / ${value(it.low,"°")} · High / Low",style=MaterialTheme.typography.bodySmall) }
                         Text("${if(dashboard.weather.cached) "Saved · " else ""}${zone.id}",style=MaterialTheme.typography.labelSmall)
                     }
@@ -94,7 +106,7 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
                 Text("${prefs.hourlyStep}-hour intervals · Local day ends at midnight",style=MaterialTheme.typography.labelSmall)
             }
             item {
-                key(date,place?.latitude,place?.longitude) {
+                key(date,place.latitude,place.longitude) {
                     val hourState=rememberLazyListState()
                     val displayedHours=hours.filter { !canShowNow || it>current.firstOrNull { s->s.metricId==Metrics.temperature.id }!!.validAt }
                     LaunchedEffect(selectedAt,showNow) {
@@ -138,7 +150,7 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
                     TextButton(onClick=onSources) { Text("Sources") }
                 }
             }
-            val metricSpecs=listOf(Triple(Metrics.temperature,"temperature",reading(Metrics.temperature.id)),Triple(Metrics.feelsLike,"feels",reading(Metrics.feelsLike.id)),Triple(Metrics.wind,"wind",reading(Metrics.wind.id)),Triple(Metrics.humidity,"humidity",reading(Metrics.humidity.id)),Triple(Metrics.rain,"rain",reading(Metrics.rain.id)),Triple(Metrics.probability,"chance",reading(Metrics.probability.id)),Triple(Metrics.aqi,"aqi",airReadings.find { it.metricId==Metrics.aqi.id }),Triple(Metrics.pm25,"pm",airReadings.find { it.metricId==Metrics.pm25.id }))
+            val metricSpecs=listOf(Triple(Metrics.wind,"wind",reading(Metrics.wind.id)),Triple(Metrics.humidity,"humidity",reading(Metrics.humidity.id)),Triple(Metrics.rain,"rain",reading(Metrics.rain.id)),Triple(Metrics.probability,"chance",reading(Metrics.probability.id)),Triple(Metrics.aqi,"aqi",airReadings.find { it.metricId==Metrics.aqi.id }),Triple(Metrics.pm25,"pm",airReadings.find { it.metricId==Metrics.pm25.id }))
             metricSpecs.chunked(2).forEach { pair -> item {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     pair.forEach { (metric,kind,sample) ->
@@ -169,9 +181,10 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
                 Text("${weather?.source?.model}: ${value(reading(Metrics.temperature.id)?.value,"°")} · ${comparison?.source?.model ?: prefs.model.label}: ${value(other?.value,"°")}",style=MaterialTheme.typography.bodySmall)
                 dashboard.comparison.error?.let { Notice("Comparison",it,dashboard.comparison.cached,onRefresh) }
             }
-            item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { Button(onClick=onRefresh,enabled=!dashboard.refreshing) { Text("Refresh") }; OutlinedButton(onClick=onSources) { Text("Settings") } } }
+            item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { Button(onClick=::refreshFromTop,enabled=!dashboard.refreshing,modifier=Modifier.testTag("refresh_button")) { Text("Refresh") }; OutlinedButton(onClick=onSources) { Text("Settings") } } }
             item { Text("Modeled forecasts · Arrows show wind travel direction. Missing measurements stay unavailable. Daily air-quality summaries use available hours only.",style=MaterialTheme.typography.labelSmall) }
         }
+    }
     }
     detail?.let { sample ->
         val metric=Metrics.all.find { it.id==sample.metricId }

@@ -90,3 +90,12 @@ New provider fields: apparent_temperature, weather_code, and is_day for current/
 ## Java 25 configuration
 
 Updated December 9, 2026. Java 25 is configured in the Gradle module build files and reflected in Android Studio metadata. Run Sync Project with Gradle Files after opening the updated project. Generated class files have major version 69 (Java 25); the Android build then converts them to DEX. Android API availability remains governed by compileSdk/minSdk and supported desugaring APIs.
+
+## Weather and settings UI refinements
+
+Updated December 9, 2026:
+- Temperature and feels-like temperature share one cell and source attribution; their duplicate tiles were removed from the lower metric grid. Each reading still opens its own source/time detail.
+- Manual refresh animates the weather list back to its beginning while retaining the selected day/hour. Pull down at the top to refresh; ordinary scrolling farther down does not trigger refresh. Refresh actions are guarded while a request is active.
+- The static ATMOS / Weather in focus top bar was removed, retaining safe system-bar insets and the existing bottom navigation.
+- Partly cloudy icons place a smaller cloud below/right of the sun or moon; drawing is clipped to each icon's own bounds.
+- Selection method is a single-choice dropdown. Privacy/age explanations and full status details are available through the accessible information button. Current status and required Google Play actions remain directly visible.

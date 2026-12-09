@@ -61,3 +61,13 @@ Device: Motorola Moto G100, Android API 31.
 - Debug application and instrumentation APKs built successfully. All 13 unit tests passed. Lint passed with 0 errors and 20 warnings.
 - Installed the rebuilt APKs on the Moto G100 and ran all 3 instrumentation tests successfully.
 - Aligned Android Studio compiler/language-level metadata to 25. Changes were not staged or committed.
+
+## Weather/settings refinements — December 9, 2026
+
+- Debug app and instrumentation APKs built successfully. All 13 unit tests and 8 device instrumentation tests passed. Lint passed with no errors and 20 warnings.
+- New device tests cover combined temperature presentation without duplicate tiles, refresh-button scroll-to-top, pull-to-refresh at the beginning of the list, absence of refresh during ordinary downward scrolling away from the top, and duplicate-request prevention while refreshing.
+- Settings tests cover dropdown selection, closing the menu after selecting one method, privacy information hidden until requested, dialog dismissal, and no age request caused by opening information.
+- Navigation regression tests verify the removed header is absent and settings/location navigation still works. Day/hour selection regression remains covered.
+- Captured and visually inspected day and night partly-cloudy icon fixtures on the Moto G100. Both the celestial body and lower/right smaller cloud are visible without overlapping adjacent text.
+- Installed and opened the updated application on the Moto G100 and captured the live weather layout for the chat.
+- Confirmed all eight modules still emit Java 25 class files (major 69). No signing or Java configuration was changed for these UI refinements.
