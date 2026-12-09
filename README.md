@@ -4,7 +4,7 @@ Kotlin, Jetpack Compose, direct HTTPS APIs, and eight Gradle modules. No backend
 
 ## Build and run
 
-Open this directory in Android Studio. The existing project toolchain is preserved: AGP 9.4.1, Gradle 9.6.0, compile/target SDK 37, and minimum SDK 24. Gradle uses the existing daemon JVM criteria (Java 25); library compilation uses a Java 21 toolchain with Java 11 bytecode. Java time desugaring preserves support for Android 7.0/API 24.
+Open this directory in Android Studio. The existing project toolchain is preserved: AGP 9.4.1, Gradle 9.6.0, compile/target SDK 37, and minimum SDK 24. Gradle uses Java 25 daemon criteria. All eight modules use Java 25 compiler toolchains, Java 25 source/target compatibility, and Kotlin JVM target 25. Kotlin and the Compose compiler use version 2.5.0. Java time desugaring preserves support for Android 7.0/API 24.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :core:domain:test :app:lintDebug
@@ -86,3 +86,7 @@ The forecast screen uses a single shared selected day/hour. The hero shows curre
 Today's hourly strip ends at the next local midnight and omits past hours. Future dates expose all available hours for that local day. Time boundaries use the forecast location's time zone, including daylight-saving transitions. Per-metric subtitles identify the provider/model; tapping a metric reveals its valid and fetch times. Wind arrows point in the travel direction. Weather symbols use provider WMO codes plus daylight state, rather than guessing conditions from rain probability. A collapsible day summary preserves daily precipitation, wind, humidity, and available-air-quality summaries.
 
 New provider fields: apparent_temperature, weather_code, and is_day for current/hourly samples; daily weather_code for daily preview symbols. Older cache files remain readable and unsupported measurements are shown as unavailable.
+
+## Java 25 configuration
+
+Updated December 9, 2026. Java 25 is configured in the Gradle module build files and reflected in Android Studio metadata. Run Sync Project with Gradle Files after opening the updated project. Generated class files have major version 69 (Java 25); the Android build then converts them to DEX. Android API availability remains governed by compileSdk/minSdk and supported desugaring APIs.

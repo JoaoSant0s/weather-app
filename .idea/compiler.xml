@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="CompilerConfiguration">
-    <bytecodeTargetLevel target="11">
-      <module name="Weather_App.ageassurance" target="21" />
-      <module name="Weather_App.core.data" target="21" />
-      <module name="Weather_App.core.ui" target="21" />
-      <module name="Weather_App.feature.location" target="21" />
-      <module name="Weather_App.feature.settings" target="21" />
-      <module name="Weather_App.feature.weather" target="21" />
-    </bytecodeTargetLevel>
+    <bytecodeTargetLevel target="25" />
   </component>
 </project>

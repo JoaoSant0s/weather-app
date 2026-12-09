@@ -53,3 +53,11 @@ Device: Motorola Moto G100, Android API 31.
 - Added domain tests for local-midnight cutoffs, future-day availability, repeated DST hours, and weather-code symbol selection.
 - Installed and opened the app on the connected device. The live layout displays real current/feels-like temperatures, remaining hourly previews, and daily high/low condition previews.
 - A real next-day selection was also checked on the phone and screenshots captured for the chat. Coverage/accuracy and all Android configurations are not exhaustively tested.
+
+## Java 25 migration — December 9, 2026
+
+- Updated Java source/target compatibility, toolchains, and Kotlin JVM targets to 25 in all eight modules. Upgraded Kotlin and the Compose compiler to 2.5.0; Gradle 9.6.0, AGP 9.4.1, SDK levels, and signing were retained.
+- Verified compiled classes from every module have class major version 69 (Java 25).
+- Debug application and instrumentation APKs built successfully. All 13 unit tests passed. Lint passed with 0 errors and 20 warnings.
+- Installed the rebuilt APKs on the Moto G100 and ran all 3 instrumentation tests successfully.
+- Aligned Android Studio compiler/language-level metadata to 25. Changes were not staged or committed.
