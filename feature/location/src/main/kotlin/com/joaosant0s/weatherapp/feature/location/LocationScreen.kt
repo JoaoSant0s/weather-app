@@ -9,22 +9,97 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.joaosant0s.weatherapp.domain.Place
 
-@Composable fun LocationScreen(results: List<Place>, busy: Boolean, message: String?, onSearch: (String) -> Unit, onGps: () -> Unit, onSelect: (Place) -> Unit, onForget: () -> Unit) {
-    var query by remember { mutableStateOf("") }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
-        item { Text("Choose your location", style = MaterialTheme.typography.headlineSmall) }
-        item { Text("Use approximate GPS location, or search for a city, postal code, or address.", style = MaterialTheme.typography.bodyMedium) }
-        item { Button(onClick = onGps, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Use my location") } }
-        item { OutlinedTextField(query, { query = it }, label = { Text("City, postal code, or address") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-        item { Button(onClick = { onSearch(query) }, enabled = query.trim().length >= 2 && !busy) { Text("Search") } }
-        if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        message?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
-        items(results) { place ->
-            OutlinedCard(onClick = { onSelect(place) }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) { Text(place.name); Text("%.3f, %.3f".format(place.latitude, place.longitude), style = MaterialTheme.typography.bodySmall) }
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun LocationScreen(
+    results: List<Place>, busy: Boolean, message: String?, onSearch: (String) -> Unit,
+    onGps: () -> Unit, onSelect: (Place) -> Unit, onForget: () -> Unit,
+    offline: Boolean, saved: Map<Place, Instant?>, current: Place?,
+    onSave: () -> Unit, onDismiss: () -> Unit
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val stamp = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm z").withZone(ZoneId.systemDefault())
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.matchParentSize().clickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null,
+                onClickLabel = "Dismiss location selector", onClick = onDismiss
+            ))
+            Surface(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    .padding(top = if (maxHeight > 550.dp) 64.dp else 0.dp)
+                    .widthIn(max = 460.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp), shadowElevation = 12.dp
+            ) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
+                ) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Choose your location", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            TextButton(onClick = onDismiss) { Text("Close") }
+                        }
+                    }
+                    item {
+                        OutlinedTextField(query, { query = it }, enabled = !offline,
+                            label = { Text("City, postal code, or address") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth())
+                    }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onGps, enabled = !offline && !busy) { Text("Use my location") }
+                            Button(onClick = { onSearch(query) }, enabled = !offline && !busy && query.trim().length >= 2) {
+                                Text("Search")
+                            }
+                        }
+                    }
+                    if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    if (offline) item {
+                        Text("Offline · New forecasts and searches need internet.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    message?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
+                    if (!offline) items(results) { place ->
+                        OutlinedCard(onClick = { onSelect(place) }, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(place.name)
+                                Text("%.3f, %.3f".format(place.latitude, place.longitude), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    if (current != null && saved.keys.none { it.latitude == current.latitude && it.longitude == current.longitude }) {
+                        item { TextButton(onClick = onSave) { Text("Save " + current.name) } }
+                    }
+                    if (saved.isNotEmpty()) item { Text("Saved locations", style = MaterialTheme.typography.titleMedium) }
+                    items(saved.entries.toList()) { (place, time) ->
+                        OutlinedCard(onClick = { onSelect(place) }, enabled = !offline || time != null,
+                            modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(place.name)
+                                Text(time?.let { "Saved " + stamp.format(it) } ?: "No saved weather",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    item {
+                        Text("Your current location, saved places and forecasts stay on this device. Search and forecast requests use online services.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (current != null || saved.isNotEmpty()) item {
+                        TextButton(onClick = onForget) { Text("Forget all locations and forecasts") }
+                    }
+                }
             }
         }
-        item { Text("Confirm a result before loading the forecast. Only the selected location is stored on this device.", style = MaterialTheme.typography.bodySmall) }
-        item { TextButton(onClick = onForget) { Text("Forget saved location and forecasts") } }
     }
 }

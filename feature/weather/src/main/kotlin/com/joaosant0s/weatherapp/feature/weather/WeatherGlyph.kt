@@ -43,6 +43,17 @@ import kotlin.math.sin
             }
             when(kind) {
                 "CLEAR" -> sun()
+                "SUN_AND_RAIN" -> {
+                    scale(0.77f, 0.77f, pivot = Offset.Zero) { sun() }
+                    translate(left = 6f, top = 5.5f) {
+                        scale(0.75f, 0.75f, pivot = Offset.Zero) {
+                            cloud()
+                            line(7f, 19f, 5f, 23f)
+                            line(13f, 19f, 11f, 23f)
+                            line(19f, 19f, 17f, 23f)
+                        }
+                    }
+                }
                 "PARTLY_CLOUDY" -> {
                     // Keep the celestial body above/left and the smaller cloud below/right.
                     translate(left=0.5f,top=0f) { scale(0.76f,0.76f,pivot=Offset.Zero) { sun() } }
@@ -52,7 +63,22 @@ import kotlin.math.sin
                 "FOG" -> { cloud(); line(3f,20f,20f,20f); line(7f,23f,23f,23f) }
                 "RAIN", "rain" -> { cloud(); line(6f,19f,4f,23f); line(13f,19f,11f,23f); line(20f,19f,18f,23f) }
                 "SNOW" -> { cloud(); listOf(6f,13f,20f).forEach { drawCircle(color,1.2f,Offset(it,21f)) } }
-                "THUNDER" -> { cloud(); val p=Path().apply { moveTo(13f,16f); lineTo(9f,21f); lineTo(13f,21f); lineTo(11f,24f); lineTo(18f,18f); lineTo(14f,18f); close() }; drawPath(p,Color(0xFFFFBE45)) }
+                "THUNDER" -> {
+                    translate(top = -3f) { cloud() }
+                    line(6f, 17f, 4f, 21f)
+                    line(20f, 17f, 18f, 21f)
+                    val bolt = Path().apply {
+                        moveTo(12f, 11f)
+                        lineTo(16f, 11f)
+                        lineTo(13f, 16f)
+                        lineTo(16f, 16f)
+                        lineTo(9f, 23.5f)
+                        lineTo(11f, 18f)
+                        lineTo(8f, 18f)
+                        close()
+                    }
+                    drawPath(bolt, Color(0xFFFFBE45))
+                }
                 "wind" -> { if(bearing != null && bearing.isFinite() && bearing in 0.0..360.0) rotate(((bearing+180)%360).toFloat(),pivot=Offset(12f,12f)) { line(12f,21f,12f,3f); line(12f,3f,6f,10f); line(12f,3f,18f,10f) } else { line(2f,7f,20f,7f); line(2f,12f,17f,12f); line(2f,17f,22f,17f) } }
                 "humidity", "chance" -> { val p=Path().apply { moveTo(12f,2f); cubicTo(10f,7f,4f,12f,5f,17f); cubicTo(6f,25f,20f,25f,20f,16f); cubicTo(20f,12f,15f,6f,12f,2f); close() }; drawPath(p,color,style=Stroke(1.7f)) }
                 "temperature", "feels" -> { drawCircle(color,4f,Offset(12f,18f)); line(12f,16f,12f,3f); drawRoundRect(color,Offset(9f,1f),Size(6f,18f),androidx.compose.ui.geometry.CornerRadius(3f),style=Stroke(1.7f)) }

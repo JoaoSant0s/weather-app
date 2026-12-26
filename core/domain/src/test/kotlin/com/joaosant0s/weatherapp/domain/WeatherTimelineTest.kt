@@ -24,7 +24,28 @@ class WeatherTimelineTest {
     }
     @Test fun conditionsUseCodesRatherThanProbability() {
         assertEquals(SkySymbol.CLEAR,skySymbol(0.0)); assertEquals(SkySymbol.RAIN,skySymbol(61.0))
-        assertEquals(SkySymbol.THUNDER,skySymbol(95.0)); assertEquals(SkySymbol.UNKNOWN,skySymbol(null))
+        listOf(95.0, 96.0, 97.0, 99.0).forEach { assertEquals(SkySymbol.THUNDER, skySymbol(it)) }
+        assertEquals(SkySymbol.UNKNOWN,skySymbol(null))
         assertEquals(SkySymbol.UNKNOWN,skySymbol(Double.NaN))
+    }
+
+    @Test fun futureDayHasHourlyForecastWithLocalMorningDefault() {
+        val zone = ZoneId.of("America/Recife")
+        val start = Instant.parse("2026-12-04T03:00:00Z")
+        val hours = (0L..23L).map { start.plusSeconds(it * 3600) }
+        val strip = forecastHoursForDay(hours.map { sample(it.toString()) },
+            LocalDate.parse("2026-12-04"), zone, start.minusSeconds(3600))
+        assertEquals(hours, strip)
+        assertEquals(hours[7], morningHour(strip, zone))
+        assertEquals(hours[8], morningHour(hours - hours[7], zone))
+    }
+
+    @Test fun onlyDaylightSunCombinesWithRainAndStormsTakePriority() {
+        val day = DailyForecast("2026-12-04", null, null, null, null, null, null, condition = 61.0)
+        val clear = sample("2026-12-04T10:00:00Z").copy(metricId = Metrics.condition.id, value = 0.0)
+        val light = clear.copy(metricId = Metrics.daylight.id, value = 1.0)
+        assertEquals(SkySymbol.RAIN, dailySky(day, listOf(clear, light.copy(value = 0.0))))
+        assertEquals(SkySymbol.SUN_AND_RAIN, dailySky(day, listOf(clear, light)))
+        assertEquals(SkySymbol.THUNDER, dailySky(day, listOf(clear, light, clear.copy(value = 95.0))))
     }
 }

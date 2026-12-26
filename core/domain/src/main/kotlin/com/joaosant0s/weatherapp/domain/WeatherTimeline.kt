@@ -14,7 +14,7 @@ fun forecastHoursForDay(samples: List<Sample>, date: LocalDate, zone: ZoneId, no
         .map { it.validAt }.distinct().sorted().toList()
 }
 
-enum class SkySymbol { CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, RAIN, SNOW, THUNDER, UNKNOWN }
+enum class SkySymbol { CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, RAIN, SUN_AND_RAIN, SNOW, THUNDER, UNKNOWN }
 fun skySymbol(code: Double?): SkySymbol {
     if(code==null || !code.isFinite() || code%1.0!=0.0) return SkySymbol.UNKNOWN
     return when(code.toInt()) {
@@ -24,7 +24,28 @@ fun skySymbol(code: Double?): SkySymbol {
     45, 48 -> SkySymbol.FOG
     51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> SkySymbol.RAIN
     71, 73, 75, 77, 85, 86 -> SkySymbol.SNOW
-    95, 96, 99 -> SkySymbol.THUNDER
+    95, 96, 97, 99 -> SkySymbol.THUNDER
     else -> SkySymbol.UNKNOWN
+    }
+}
+
+fun morningHour(hours: List<Instant>, zone: ZoneId): Instant? =
+    hours.firstOrNull { it.atZone(zone).hour >= 7 } ?: hours.lastOrNull()
+
+fun dailySky(day: DailyForecast, samples: List<Sample>): SkySymbol {
+    val daily = skySymbol(day.condition)
+    val conditions = samples.filter { it.metricId == Metrics.condition.id }
+    val symbols = conditions.map { skySymbol(it.value) }
+    if (daily == SkySymbol.THUNDER || SkySymbol.THUNDER in symbols) return SkySymbol.THUNDER
+    if (daily == SkySymbol.SNOW || SkySymbol.SNOW in symbols) return SkySymbol.SNOW
+    val daylight = samples.filter { it.metricId == Metrics.daylight.id && it.value == 1.0 }.mapTo(mutableSetOf()) { it.validAt }
+    val sunny = conditions.any { it.validAt in daylight && it.value in 0.0..2.0 }
+    val rainy = daily == SkySymbol.RAIN || SkySymbol.RAIN in symbols
+    return when {
+        sunny && rainy -> SkySymbol.SUN_AND_RAIN
+        rainy -> SkySymbol.RAIN
+        sunny && (daily == SkySymbol.CLOUDY || SkySymbol.CLOUDY in symbols || SkySymbol.PARTLY_CLOUDY in symbols) -> SkySymbol.PARTLY_CLOUDY
+        sunny && daily == SkySymbol.UNKNOWN -> SkySymbol.CLEAR
+        else -> daily
     }
 }

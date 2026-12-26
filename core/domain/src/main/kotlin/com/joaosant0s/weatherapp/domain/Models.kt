@@ -26,14 +26,16 @@ data class DailyForecast(val date: String, val low: Double?, val high: Double?, 
 data class WeatherData(val current: List<Sample>, val hourly: List<Sample>, val days: List<DailyForecast>, val timezone: String, val source: Provenance)
 data class AirData(val current: List<Sample>, val hourly: List<Sample>, val source: Provenance)
 data class Section<T>(val value: T? = null, val error: String? = null, val cached: Boolean = false)
-data class Dashboard(val weather: Section<WeatherData>, val air: Section<AirData>, val comparison: Section<WeatherData> = Section(), val refreshing: Boolean = false)
+data class Dashboard(val weather: Section<WeatherData>, val air: Section<AirData>, val comparison: Section<WeatherData> = Section(), val refreshing: Boolean = false,
+    val extraWeather: Map<ForecastModel, Section<WeatherData>> = emptyMap(), val globalAir: Section<AirData> = Section())
 enum class SelectionMode { AUTOMATIC, PINNED, COMPARE }
 enum class ForecastModel(val label: String, val apiName: String) {
     BEST_MATCH("Automatic best match", "best_match"),
     GFS("NOAA GFS", "gfs_seamless"),
     ECMWF("ECMWF IFS", "ecmwf_ifs")
 }
-data class Preferences(val mode: SelectionMode = SelectionMode.AUTOMATIC, val model: ForecastModel = ForecastModel.GFS, val fallback: Boolean = true, val showUv: Boolean = false, val hourlyStep: Int = 1)
+data class Preferences(val mode: SelectionMode = SelectionMode.AUTOMATIC, val model: ForecastModel = ForecastModel.GFS, val fallback: Boolean = true, val sources: Map<Element, SourceChoice> = emptyMap(),
+    val metricSources: Map<String, MetricSource> = emptyMap())
 interface ForecastRepository {
     suspend fun loadWeather(place: Place, model: ForecastModel): WeatherData
     suspend fun loadAir(place: Place): AirData

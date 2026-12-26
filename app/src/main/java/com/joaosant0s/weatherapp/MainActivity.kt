@@ -9,6 +9,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +19,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,7 +35,7 @@ import com.joaosant0s.weatherapp.feature.location.LocationScreen
 import com.joaosant0s.weatherapp.feature.settings.SettingsScreen
 import com.joaosant0s.weatherapp.feature.weather.WeatherScreen
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+
 
 class MainActivity : ComponentActivity() {
     private lateinit var age: AgeAssuranceController
@@ -47,30 +53,60 @@ class MainActivity : ComponentActivity() {
                 val busy by vm.busy.collectAsStateWithLifecycle()
                 val message by vm.message.collectAsStateWithLifecycle()
                 val ageSnapshot by age.state.collectAsStateWithLifecycle()
-                var screen by remember { mutableIntStateOf(0) }
+                val offline by vm.offline.collectAsStateWithLifecycle()
+                val savedPlaces by vm.savedPlaces.collectAsStateWithLifecycle()
+                var settings by rememberSaveable { mutableStateOf(false) }
+                var choosing by rememberSaveable { mutableStateOf(false) }
+                val screens = rememberSaveableStateHolder()
+                fun closePicker() {
+                    pendingLocation?.cancel()
+                    vm.dismissSearch()
+                    choosing = false
+                }
+                BackHandler(settings) { settings = false }
                 val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-                    if(allowed) locate(vm) { screen = 0 } else vm.message("Location permission denied. You can search an address instead.")
+                    if (!choosing || offline) return@rememberLauncherForActivityResult
+                    if(allowed) locate(vm) { closePicker() } else vm.message("Location permission denied. You can search an address instead.")
                 }
                 LaunchedEffect(Unit) {
                     lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                         val fetchedAt = vm.dashboard.value.weather.value?.source?.fetchedAt
                         if (!vm.dashboard.value.refreshing && (fetchedAt == null || java.time.Duration.between(fetchedAt, java.time.Instant.now()).toMinutes() >= 15)) vm.refresh()
-                        while(true) { delay(15 * 60 * 1000L); if(screen == 0) vm.refresh() }
+                        while(true) { delay(15 * 60 * 1000L); if(!settings && !offline) vm.refresh() }
                     }
                 }
-                Scaffold(bottomBar = { NavigationBar {
-                    listOf("Forecast", "Location", "Settings").forEachIndexed { index, title -> NavigationBarItem(selected = screen == index, onClick = { screen = index }, icon = { Text(listOf("◉", "⌖", "☷")[index]) }, label = { Text(title) }) }
-                } }) { padding -> Box(Modifier.fillMaxSize().padding(padding)) {
-                    when(screen) {
-                        0 -> WeatherScreen(place, data, prefs, { vm.refresh() }, { screen = 1 }, { screen = 2 }, { vm.refresh(airOnly = true) })
-                        1 -> LocationScreen(results, busy, message, vm::search, {
-                            if(checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) locate(vm) { screen = 0 }
-                            else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                        }, { vm.select(it); screen = 0 }, vm::forget)
-                        2 -> SettingsScreen(prefs, vm::updatePrefs, ageSnapshot.state.name.replace('_', ' '), ageSnapshot.explanation, ageSnapshot.state == AgeState.CHECKING, ageSnapshot.state == AgeState.VERIFICATION_REQUIRED,
+                Scaffold { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding)) {
+                        if (settings) Column {
+                            Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { settings = false }, modifier = Modifier.semantics {
+                                    contentDescription = "Back to forecast"
+                                }) { Text("←", style = MaterialTheme.typography.headlineSmall) }
+                                Text("Forecast sources", style = MaterialTheme.typography.titleLarge)
+                            }
+                            SettingsScreen(prefs, vm::updatePrefs, ageSnapshot.state.name.replace('_', ' '), ageSnapshot.explanation, ageSnapshot.state == AgeState.CHECKING, ageSnapshot.state == AgeState.VERIFICATION_REQUIRED,
                             { age.check(this@MainActivity) }, { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.android.vending"))) }.onFailure { vm.message("Google Play Store could not be opened.") } })
+                        } else screens.SaveableStateProvider("forecast") {
+                            WeatherScreen(place, data, prefs, { vm.refresh() },
+                                { choosing = true },
+                                { settings = true }, { vm.refresh(airOnly = true) }, offline, vm::sky)
+                        }
+                        if (choosing) {
+                            LaunchedEffect(offline, place) {
+                                if (offline) pendingLocation?.cancel()
+                                vm.loadSavedPlaces()
+                            }
+                            LocationScreen(results, busy, message, vm::search, {
+                                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                                    locate(vm) { closePicker() }
+                                } else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                            }, { vm.select(it); closePicker() }, {
+                                pendingLocation?.cancel()
+                                vm.forget()
+                            }, offline, savedPlaces, place, vm::saveCurrentPlace, ::closePicker)
+                        }
                     }
-                } }
+                }
             }
         }
     }
@@ -84,11 +120,12 @@ class MainActivity : ComponentActivity() {
         if(android.os.Build.VERSION.SDK_INT >= 30) {
             val cancel = CancellationSignal(); pendingLocation = cancel
             val handler = android.os.Handler(mainLooper)
-            val timeout = Runnable { cancel.cancel(); vm.message("Location timed out. Try again or search an address.") }
+            val timeout = Runnable { if (cancel.isCanceled) return@Runnable; cancel.cancel(); vm.message("Location timed out. Try again or search an address.") }
             handler.postDelayed(timeout, 20_000)
             try {
                 manager.getCurrentLocation(if(providers.contains(LocationManager.NETWORK_PROVIDER)) LocationManager.NETWORK_PROVIDER else providers.first(), cancel, mainExecutor) { location ->
                     handler.removeCallbacks(timeout)
+                    if (cancel.isCanceled) return@getCurrentLocation
                     if(location != null) { vm.select(Place("Current location", location.latitude, location.longitude)); done() }
                     else vm.message("No current location fix. Try again or search an address.")
                 }

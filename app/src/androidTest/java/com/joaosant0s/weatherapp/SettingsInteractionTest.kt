@@ -17,7 +17,8 @@ class SettingsInteractionTest {
         var prefs by mutableStateOf(Preferences())
         val ageRequests=AtomicInteger()
         compose.setContent { AtmosTheme { SettingsScreen(prefs,{prefs=it},"UNCHECKED","Example account status",false,false,{ageRequests.incrementAndGet()},{}) } }
-        compose.onNodeWithTag("selection_method").assertTextContains("Automatic best match")
+        compose.onNodeWithTag("selection_method").assertTextContains("Automatic")
+        listOf("Weather", "Air", "Sky & sea").forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("Compare weather models").assertDoesNotExist()
         compose.onNodeWithTag("selection_method").performClick()
         compose.onNodeWithTag("selection_mode_COMPARE").performClick()
@@ -35,5 +36,43 @@ class SettingsInteractionTest {
         compose.runOnIdle { assertEquals(0,ageRequests.get()) }
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText("Example account status").assertDoesNotExist()
+    }
+
+    @Test fun groupedHelpFollowsPreferencesWithoutChangingThem() {
+        val prefs = Preferences(mode = SelectionMode.PINNED, model = ForecastModel.ECMWF,
+            sources = mapOf(Element.SUN to SourceChoice.ALTERNATE))
+        compose.setContent {
+            AtmosTheme {
+                SettingsScreen(prefs, { error("Help must not change preferences") }, "Unchecked", "", false, false, {}, {})
+            }
+        }
+        fun tap(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
+        fun close() = compose.onNodeWithText("Close").performClick()
+        tap("info_DEFAULT")
+        compose.onNodeWithText("Choose NOAA GFS", substring = true).assertExists()
+        tap("help_option_3")
+        compose.onNodeWithText("NOAA GFS ↗").assertExists()
+        close()
+        tap("info_WEATHER")
+        compose.onNodeWithText("Current choice is ECMWF IFS", substring = true).assertExists()
+        tap("help_option_1")
+        compose.onNodeWithText("best match for this reading", substring = true).assertExists()
+        tap("help_topic_3")
+        compose.onNodeWithText("ECMWF IFS ↗").assertExists()
+        close()
+        tap("info_AIR")
+        tap("help_topic_1")
+        compose.onNodeWithText("CAMS air quality and UV ↗").assertExists()
+        close()
+        tap("info_SKY")
+        tap("help_topic_1")
+        compose.onNodeWithText("US Naval Observatory ↗").assertExists()
+        compose.onNodeWithText("Open-Meteo forecast ↗").assertDoesNotExist()
+        tap("help_topic_3")
+        compose.onNodeWithText("Tábua de Maré API ↗").assertExists()
+        close()
+        tap("info_FALLBACK")
+        compose.onNodeWithText("If a selected feed fails", substring = true).assertExists()
+        close()
     }
 }
