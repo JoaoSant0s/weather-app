@@ -20,6 +20,7 @@ android {
     }
 
     buildTypes {
+        ndkVersion = "28.2.13676358"
         release {
             ndk.debugSymbolLevel = "FULL"
             optimization {
