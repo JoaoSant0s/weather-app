@@ -36,6 +36,10 @@ enum class ForecastModel(val label: String, val apiName: String) {
 }
 data class Preferences(val mode: SelectionMode = SelectionMode.AUTOMATIC, val model: ForecastModel = ForecastModel.GFS, val fallback: Boolean = true, val sources: Map<Element, SourceChoice> = emptyMap(),
     val metricSources: Map<String, MetricSource> = emptyMap())
+data class LocalDataSummary(val locations: Int, val forecastBytes: Long?, val hasPreferences: Boolean)
+enum class DeletionPhase { CONFIRM, REMOVING, COMPLETE, FAILED }
+data class DeletionState(val resetPreferences: Boolean, val phase: DeletionPhase)
+
 interface ForecastRepository {
     suspend fun loadWeather(place: Place, model: ForecastModel): WeatherData
     suspend fun loadAir(place: Place): AirData

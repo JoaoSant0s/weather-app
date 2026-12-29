@@ -30,7 +30,8 @@ internal fun methodLabel(mode: SelectionMode) = when(mode) {
     SelectionMode.COMPARE -> "Compare weather models"
 }
 
-@Composable fun SettingsScreen(prefs: Preferences, onChange: (Preferences) -> Unit, ageTitle: String, ageMessage: String, checkingAge: Boolean, verificationRequired: Boolean, onCheckAge: () -> Unit, onPlayStore: () -> Unit) {
+@Composable fun SettingsScreen(prefs: Preferences, onChange: (Preferences) -> Unit, ageTitle: String, ageMessage: String, checkingAge: Boolean, verificationRequired: Boolean, onCheckAge: () -> Unit, onPlayStore: () -> Unit,
+    summary: LocalDataSummary? = null, onDelete: () -> Unit = {}) {
     var help by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<HelpGroup?>(null) }
     help?.let { SourceHelpDialog(it, prefs) { help = null } }
     var privacyInfo by remember { mutableStateOf(false) }
@@ -89,8 +90,9 @@ internal fun methodLabel(mode: SelectionMode) = when(mode) {
         Button(onClick = onCheckAge, enabled = !checkingAge) { Text(if(checkingAge) "Checking…" else "Check with Google Play") }
         if (verificationRequired) OutlinedButton(onClick = onPlayStore) { Text("Open Google Play") }
         HorizontalDivider()
-        Text("Data: Open-Meteo; air quality: CAMS. Location search: GeoNames via Open-Meteo and Android geocoding. Forecasts are modeled estimates, not guaranteed street-level observations.", style = MaterialTheme.typography.bodySmall)
-        Text("Noncommercial prototype · No API keys or backend required", style = MaterialTheme.typography.bodySmall)
+        ManageData(summary, onDelete)
+        HorizontalDivider()
+        LegalInformation()
         Spacer(Modifier.height(16.dp))
     }
     if(privacyInfo) AlertDialog(onDismissRequest={privacyInfo=false},title={Text("Privacy & age information")},
@@ -98,7 +100,7 @@ internal fun methodLabel(mode: SelectionMode) = when(mode) {
             Text("Current status: $ageTitle",style=MaterialTheme.typography.titleSmall)
             Text(ageMessage)
             Text("Google Play handles sharing and verification. Age signals stay in memory and are not sent to weather services, advertising, or analytics. Weather location is not used to infer age-law applicability.")
-            Text("This prototype has no age-restricted features. Unknown age never implies adult status; release policies require review before distribution.")
+            Text("This app has no age-restricted features. An unknown age does not imply adulthood.")
         }},confirmButton={TextButton(onClick={privacyInfo=false}) { Text("Close") }})
 }
 

@@ -1,5 +1,6 @@
 package com.joaosant0s.weatherapp.feature.weather
 
+import com.joaosant0s.weatherapp.core.ui.attributed
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -162,10 +163,10 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
                             ConditionGlyph(reading(Metrics.condition.id)?.value,reading(Metrics.daylight.id)?.value?.let { it==1.0 },Modifier.size(64.dp).testTag("panel_condition"))
                         }
                         if(source(temperature?.source ?: weatherSource)==source(feels?.source ?: weatherSource)) {
-                            Text("Temperature & feels like · "+source(temperature?.source ?: weatherSource),style=MaterialTheme.typography.labelSmall)
+                            Text(attributed("Temperature & feels like · "+source(temperature?.source ?: weatherSource)), style=MaterialTheme.typography.labelSmall)
                         } else {
-                            Text("Temperature · "+source(temperature?.source ?: weatherSource),style=MaterialTheme.typography.labelSmall)
-                            Text("Feels like · "+source(feels?.source ?: weatherSource),style=MaterialTheme.typography.labelSmall)
+                            Text(attributed("Temperature · "+source(temperature?.source ?: weatherSource)), style=MaterialTheme.typography.labelSmall)
+                            Text(attributed("Feels like · "+source(feels?.source ?: weatherSource)), style=MaterialTheme.typography.labelSmall)
                         }
                         day?.let { Text("${value(it.high,"°")} / ${value(it.low,"°")} · High / Low",style=MaterialTheme.typography.bodySmall) }
                         Text("${if(dashboard.weather.cached) "Saved · " else ""}${zone.id}",style=MaterialTheme.typography.labelSmall)
@@ -271,6 +272,10 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
                                 }
                             }
                         }
+                        if (air != null || dashboard.globalAir.value != null) {
+                            Text(attributed("Copernicus CAMS Global · CAMS ENSEMBLE where available · Open-Meteo"),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }
@@ -290,9 +295,9 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
                     Text("Precipitation total ${value(dayFor(rainData)?.rainMm,"mm")} · Max hourly probability ${value(dayFor(chanceData)?.rainProbability,"%")}")
                     Text("Max wind ${value(dayFor(windData)?.wind,"km/h")} · Dominant ${windDirectionDescription(dayFor(windData)?.windDirection,dayFor(windData)?.wind)}")
                     Text("Humidity ${value(dayHumidity.minOfOrNull{it.value},"%")}–${value(dayHumidity.maxOfOrNull{it.value},"%")}")
-                    Text(listOf(rainData,chanceData,windData,humidityData).map { source(it?.source) }.distinct().joinToString(" / "),style=MaterialTheme.typography.labelSmall)
+                    Text(attributed(listOf(rainData,chanceData,windData,humidityData).map { source(it?.source) }.distinct().joinToString(" / ")), style=MaterialTheme.typography.labelSmall)
                     Text("Max available hourly US AQI ${value(dayAir.maxOfOrNull{it.value})}${if(dashboard.airFor(Metrics.aqi,prefs).cached) " · Saved" else ""}")
-                    Text(source(aqiData?.source),style=MaterialTheme.typography.labelSmall)
+                    Text(attributed(source(aqiData?.source)), style=MaterialTheme.typography.labelSmall)
                 }
             }
             if(prefs.mode==SelectionMode.COMPARE) item {
@@ -324,7 +329,7 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
                     Text(model.label + " · " + value(weatherReading(dashboard.forModel(model)?.value,metric)?.value,metric.unit))
                 }
             }
-            Text(source(sample.source)); Text("Valid ${stamp(sample.validAt,zone)}\nFetched ${stamp(sample.source.fetchedAt,zone)}")
+            Text(attributed(source(sample.source))); Text("Valid ${stamp(sample.validAt,zone)}\nFetched ${stamp(sample.source.fetchedAt,zone)}")
             if(metric?.aggregation==Aggregation.SUM) Text("Accumulation over the preceding ${sample.intervalSeconds/60} minutes.")
             Text("Modeled estimate")
         } },confirmButton={TextButton(onClick={detail=null}) {Text("Close")} })
@@ -378,7 +383,7 @@ private fun stamp(at: Instant, zone: ZoneId) = DateTimeFormatter.ofPattern("EEE 
     val provider = sample?.source ?: fallbackSource
     val line = if (provider == null) "Source unavailable" else provider.provider + " · " +
         (if (provider.model == "Automatic best match") "Auto" else provider.model)
-    Text(line + if(status.isEmpty()) "" else " · $status",style=MaterialTheme.typography.labelSmall,minLines=2)
+    Text(attributed(line + if(status.isEmpty()) "" else " · $status"), style=MaterialTheme.typography.labelSmall,minLines=2)
 }
 
 @Composable private fun MetricTile(metric: MetricDefinition, kind: String, sample: Sample?, fallbackSource: Provenance?,

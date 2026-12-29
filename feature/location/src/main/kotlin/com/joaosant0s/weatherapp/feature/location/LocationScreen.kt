@@ -1,5 +1,6 @@
 package com.joaosant0s.weatherapp.feature.location
 
+import com.joaosant0s.weatherapp.core.ui.attributed
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -64,6 +65,14 @@ fun LocationScreen(
                             }
                         }
                     }
+                    item {
+                        Text("Saved places and forecasts are stored on this device. The app sends search text and selected coordinates to external services to find places and provide forecasts.",
+                            style = MaterialTheme.typography.bodySmall)
+                        if (results.isNotEmpty()) {
+                            Text(attributed("GeoNames via Open-Meteo · Android Geocoder"),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                     if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     if (offline) item {
                         Text("Offline · New forecasts and searches need internet.", style = MaterialTheme.typography.bodySmall)
@@ -90,10 +99,6 @@ fun LocationScreen(
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                    }
-                    item {
-                        Text("Your current location, saved places and forecasts stay on this device. Search and forecast requests use online services.",
-                            style = MaterialTheme.typography.bodySmall)
                     }
                     if (current != null || saved.isNotEmpty()) item {
                         TextButton(onClick = onForget) { Text("Forget all locations and forecasts") }

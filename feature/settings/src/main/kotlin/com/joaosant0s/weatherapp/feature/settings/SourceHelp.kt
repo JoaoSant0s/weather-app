@@ -38,7 +38,7 @@ internal fun Element.sourceLabel(choice: SourceChoice) = when (choice) {
 
 private const val DOCS = "https://open-meteo.com/en/docs"
 
-private enum class Reference(val label: String, val url: String) {
+internal enum class Reference(val label: String, val url: String) {
     WEATHER("Open-Meteo forecast", DOCS),
     GFS("NOAA GFS", "$DOCS/gfs-api"),
     IFS("ECMWF IFS", "$DOCS/ecmwf-api"),

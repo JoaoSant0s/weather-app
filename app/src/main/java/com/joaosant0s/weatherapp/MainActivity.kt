@@ -31,6 +31,8 @@ import com.joaosant0s.weatherapp.ageassurance.AgeAssuranceController
 import com.joaosant0s.weatherapp.ageassurance.AgeState
 import com.joaosant0s.weatherapp.core.ui.AtmosTheme
 import com.joaosant0s.weatherapp.domain.Place
+import com.joaosant0s.weatherapp.domain.LocalDataSummary
+import com.joaosant0s.weatherapp.feature.settings.DeletionDialog
 import com.joaosant0s.weatherapp.feature.location.LocationScreen
 import com.joaosant0s.weatherapp.feature.settings.SettingsScreen
 import com.joaosant0s.weatherapp.feature.weather.WeatherScreen
@@ -46,6 +48,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AtmosTheme {
                 val vm: AtmosViewModel = viewModel()
+                val deletion by vm.deletion.collectAsStateWithLifecycle()
                 val place by vm.place.collectAsStateWithLifecycle()
                 val data by vm.dashboard.collectAsStateWithLifecycle()
                 val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -84,8 +87,12 @@ class MainActivity : ComponentActivity() {
                                 }) { Text("←", style = MaterialTheme.typography.headlineSmall) }
                                 Text("Forecast sources", style = MaterialTheme.typography.titleLarge)
                             }
+                            val summary by produceState<LocalDataSummary?>(null, prefs, deletion, data) {
+                                value = vm.localSummary()
+                            }
                             SettingsScreen(prefs, vm::updatePrefs, ageSnapshot.state.name.replace('_', ' '), ageSnapshot.explanation, ageSnapshot.state == AgeState.CHECKING, ageSnapshot.state == AgeState.VERIFICATION_REQUIRED,
-                            { age.check(this@MainActivity) }, { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.android.vending"))) }.onFailure { vm.message("Google Play Store could not be opened.") } })
+                            { age.check(this@MainActivity) }, { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.android.vending"))) }.onFailure { vm.message("Google Play Store could not be opened.") } },
+                            summary, { vm.requestDeletion(resetPreferences = true) })
                         } else screens.SaveableStateProvider("forecast") {
                             WeatherScreen(place, data, prefs, { vm.refresh() },
                                 { choosing = true },
@@ -102,8 +109,15 @@ class MainActivity : ComponentActivity() {
                                 } else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                             }, { vm.select(it); closePicker() }, {
                                 pendingLocation?.cancel()
-                                vm.forget()
+                                vm.requestDeletion(resetPreferences = false)
                             }, offline, savedPlaces, place, vm::saveCurrentPlace, ::closePicker)
+                        }
+                        deletion?.let { state ->
+                            DeletionDialog(state, confirm = {
+                                closePicker()
+                                screens.removeState("forecast")
+                                vm.confirmDeletion()
+                            }, dismiss = vm::dismissDeletion)
                         }
                     }
                 }

@@ -38,5 +38,22 @@ class PreferenceStore(context: Context) {
         store.edit().putString("saved_places", entries.toString()).apply()
     }
 
-    fun clearPlace() { store.edit().remove("saved_places").remove("place").remove("lat").remove("lon").apply() }
+    private val locationKeys = setOf("place", "lat", "lon", "saved_places")
+
+    fun summary(forecastBytes: Long?): LocalDataSummary {
+        val places = savedPlaces() + listOfNotNull(place())
+        return LocalDataSummary(
+            places.distinctBy { it.latitude to it.longitude }.size,
+            forecastBytes,
+            store.all.keys.any { it !in locationKeys }
+        )
+    }
+
+    // Run on the IO dispatcher. commit() waits for outstanding apply() calls and the disk write.
+    fun deleteAndVerify(resetPreferences: Boolean): Boolean {
+        val edit = store.edit()
+        if (resetPreferences) edit.clear() else locationKeys.forEach { edit.remove(it) }
+        if (!edit.commit()) return false
+        return if (resetPreferences) store.all.isEmpty() else locationKeys.none(store::contains)
+    }
 }

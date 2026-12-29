@@ -1,5 +1,6 @@
 package com.joaosant0s.weatherapp.feature.weather
 
+import com.joaosant0s.weatherapp.core.ui.attributed
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -37,7 +38,7 @@ internal fun <T> Sources(element: Element, choice: SourceChoice, primary: Readin
         Column(Modifier.fillMaxWidth().testTag("details_$element"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(location, style = MaterialTheme.typography.labelMedium)
             listOf(element.primary to primary, element.alternate to alternate).forEach { (name, item) ->
-                Text(name + " · " + (item?.let { format(it.data) } ?: "Unavailable"),
+                Text(attributed(name + " · " + (item?.let { format(it.data) } ?: "Unavailable")),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (item != null && item === chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                 if (item != null) Text((if (item.saved) "Saved " else "Updated ") + stamp.format(item.fetched),
@@ -172,6 +173,9 @@ internal fun TideCard(data: SkyData, choice: SourceChoice, minute: Int, zone: Zo
             }
             Sources(Element.TIDE,choice,data.tides,data.marine,"Station and mean sea level use different references.",zone) { list ->
                 list.joinToString(" · ") { clock(it.minute)+" %.2f m".format(it.meters) }
+            }
+            if (data.marine != null) {
+                Text(attributed("E.U. Copernicus Marine Service via Open-Meteo"), style = MaterialTheme.typography.labelSmall)
             }
             Text("Approximate curve between predictions · Not for navigation",style=MaterialTheme.typography.labelSmall)
         }

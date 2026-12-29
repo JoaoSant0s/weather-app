@@ -56,12 +56,31 @@ class OpenMeteoRepository(context: Context) : ForecastRepository {
         params.forEach { (key, value) -> addQueryParameter(key, value) }
     }.build().toString()
     private fun params(place: Place) = mapOf("latitude" to place.latitude.toString(), "longitude" to place.longitude.toString(), "timezone" to "auto", "timeformat" to "unixtime")
+    // A canceled refresh must never recreate a file after deletion has verified the directory.
+    private val cacheLock = Any()
+
+    fun forecastBytes(): Long? = synchronized(cacheLock) {
+        directory.listFiles()?.sumOf { it.length() }
+    }
+
+    fun deleteAndVerifyForecasts(): Boolean = synchronized(cacheLock) {
+        val files = directory.listFiles() ?: return@synchronized false
+        var deleted = true
+        for (file in files) {
+            if (!file.isFile || !file.delete()) deleted = false
+        }
+        deleted && directory.listFiles()?.isEmpty() == true
+    }
+
     private suspend fun write(place: Place, type: String, root: JSONObject) = withContext(Dispatchers.IO) {
-        root.put("_fetched", Instant.now().epochSecond)
-        val destination = File(directory, key(place, type))
-        val temporary = File(directory, "${destination.name}.tmp")
-        temporary.writeText(root.toString())
-        if (!temporary.renameTo(destination)) { destination.writeText(root.toString()); temporary.delete() }
+        synchronized(cacheLock) {
+            coroutineContext.ensureActive()
+            root.put("_fetched", Instant.now().epochSecond)
+            val destination = File(directory, key(place, type))
+            val temporary = File(directory, "${destination.name}.tmp")
+            temporary.writeText(root.toString())
+            if (!temporary.renameTo(destination)) { destination.writeText(root.toString()); temporary.delete() }
+        }
     }
     private suspend fun read(place: Place, type: String) = withContext(Dispatchers.IO) {
         runCatching { JSONObject(File(directory, key(place, type)).readText()) }.getOrNull()

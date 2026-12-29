@@ -103,15 +103,47 @@ class AtmosViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun select(p: Place) { mutablePlace.value = p; store.savePlace(p); mutableDashboard.value = Dashboard(Section(), Section()); refresh() }
     fun message(text: String) { mutableMessage.value = text }
-    fun forget() {
-        generation++; refreshJob?.cancel(); searchJob?.cancel()
-        savedJob?.cancel()
-        mutableSavedPlaces.value = emptyMap()
-        mutablePlace.value = null; store.clearPlace(); mutableResults.value = emptyList(); mutableBusy.value = false
-        mutableDashboard.value = Dashboard(Section(), Section())
-        viewModelScope.launch(Dispatchers.IO) { getApplication<Application>().filesDir.resolve("forecasts").listFiles()?.forEach { it.delete() } }
-        mutableMessage.value = "Saved locations and forecasts cleared."
+    private val mutableDeletion = MutableStateFlow<DeletionState?>(null)
+    val deletion = mutableDeletion.asStateFlow()
+    private var skyJob: Job? = null
+
+    suspend fun localSummary() = withContext(Dispatchers.IO) {
+        store.summary(repository.forecastBytes())
     }
+
+    fun requestDeletion(resetPreferences: Boolean) {
+        if (mutableDeletion.value == null) {
+            mutableDeletion.value = DeletionState(resetPreferences, DeletionPhase.CONFIRM)
+        }
+    }
+
+    fun dismissDeletion() {
+        if (mutableDeletion.value?.phase != DeletionPhase.REMOVING) mutableDeletion.value = null
+    }
+
+    fun confirmDeletion() {
+        val request = mutableDeletion.value ?: return
+        if (request.phase != DeletionPhase.CONFIRM && request.phase != DeletionPhase.FAILED) return
+        mutableDeletion.value = request.copy(phase = DeletionPhase.REMOVING)
+        generation++
+        refreshJob?.cancel()
+        savedJob?.cancel()
+        skyJob?.cancel()
+        dismissSearch()
+        mutableSavedPlaces.value = emptyMap()
+        mutablePlace.value = null
+        mutableDashboard.value = Dashboard(Section(), Section())
+        viewModelScope.launch {
+            val verified = withContext(Dispatchers.IO) {
+                val preferences = runCatching { store.deleteAndVerify(request.resetPreferences) }.getOrDefault(false)
+                val forecasts = runCatching { repository.deleteAndVerifyForecasts() }.getOrDefault(false)
+                preferences && forecasts
+            }
+            mutablePrefs.value = store.load()
+            mutableDeletion.value = request.copy(phase = if (verified) DeletionPhase.COMPLETE else DeletionPhase.FAILED)
+        }
+    }
+
     fun search(query: String) {
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
@@ -135,7 +167,17 @@ class AtmosViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     suspend fun sky(location: Place, date: java.time.LocalDate, zone: java.time.ZoneId, offline: Boolean) =
-        repository.sky(location, date, zone, offline)
+        coroutineScope {
+            if (location != place.value) return@coroutineScope SkyData()
+            skyJob?.cancel()
+            val job = coroutineContext.job
+            skyJob = job
+            try {
+                repository.sky(location, date, zone, offline)
+            } finally {
+                if (skyJob === job) skyJob = null
+            }
+        }
 
     fun refresh(airOnly: Boolean = false) {
         val location = mutablePlace.value ?: return

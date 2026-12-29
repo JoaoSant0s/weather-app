@@ -1,6 +1,8 @@
 package com.joaosant0s.weatherapp
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.joaosant0s.weatherapp.core.ui.AtmosTheme
@@ -74,5 +76,36 @@ class SettingsInteractionTest {
         tap("info_FALLBACK")
         compose.onNodeWithText("If a selected feed fails", substring = true).assertExists()
         close()
+    }
+
+    @Test fun legalLinksAndOfflineCredits() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) { opened.add(uri) }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) {
+                AtmosTheme { SettingsScreen(Preferences(), {}, "Unchecked", "", false, false, {}, {}) }
+            }
+        }
+        fun tap(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        tap("Privacy Policy")
+        tap("Terms & Conditions")
+        tap("Data deletion")
+        tap("Data sources & attribution")
+        compose.onNodeWithText("The app rounds", substring = true).assertExists()
+        tap("CC BY 4.0")
+        compose.onNodeWithText("CAMS ENSEMBLE").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Open-Meteo Marine").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Version ", substring = true).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(listOf(
+                "https://joaosant0s.github.io/Settings/WeatherNatureElements/privacy-policy/",
+                "https://joaosant0s.github.io/Settings/WeatherNatureElements/terms-and-conditions/",
+                "https://joaosant0s.github.io/Settings/WeatherNatureElements/data-deletion/",
+                "https://creativecommons.org/licenses/by/4.0/"
+            ), opened)
+        }
     }
 }
